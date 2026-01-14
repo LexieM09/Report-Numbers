@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Statistics Data Entry</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1400px;
+            margin: 20px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        h1 {
+            color: #333;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border: 1px solid #ddd;
+        }
+        th {
+            background-color: #4CAF50;
+            color: white;
+        }
+        input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        input[readonly] {
+            background-color: #e9ecef;
+            cursor: not-allowed;
+        }
+        .button-group {
+            margin: 20px 0;
+            display: flex;
+            gap: 10px;
+        }
+        button {
+            padding: 12px 24px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .clear-btn {
+            background-color: #f44336;
+        }
+        .clear-btn:hover {
+            background-color: #da190b;
+        }
+        .info {
+            background-color: #e3f2fd;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Neurofeedback Statistics Entry</h1>
+        
+        <div class="info">
+            <strong>Note:</strong> Reward Rate scores are automatically converted to /100 scale (where 60% = 100 points)
+        </div>
+        
+        <table id="dataTable">
+            <thead>
+                <tr>
+                    <th>Statistic</th>
+                    <th>Value</th>
+                    <th>Reward Rate (%)</th>
+                    <th>Score /100</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>Average Reward Duration</strong></td>
+                    <td><input type="number" step="0.01" id="avg_duration" placeholder="e.g., 0.68"></td>
+                    <td colspan="2" style="background-color: #f9f9f9;"></td>
+                </tr>
+                <tr>
+                    <td><strong>Longest Reward Duration</strong></td>
+                    <td><input type="number" step="0.01" id="longest_duration" placeholder="e.g., 4.03"></td>
+                    <td colspan="2" style="background-color: #f9f9f9;"></td>
+                </tr>
+                <tr>
+                    <td><strong>Peak Alpha</strong></td>
+                    <td><input type="number" step="0.1" id="peak_alpha" placeholder="e.g., 12.2"></td>
+                    <td colspan="2" style="background-color: #f9f9f9;"></td>
+                </tr>
+                <tr style="background-color: #e1f5fe;">
+                    <td><strong>Breaths Per Minute</strong></td>
+                    <td><input type="number" step="0.1" id="breaths_value" placeholder="e.g., 4.85" oninput="calculateBreathScore()"></td>
+                    <td style="background-color: #f9f9f9;"></td>
+                    <td><input type="text" id="breaths_score" readonly></td>
+                </tr>
+                <tr style="background-color: #fff3e0;">
+                    <td><strong>Focus</strong></td>
+                    <td style="background-color: #f9f9f9;"></td>
+                    <td><input type="number" step="1" id="focus_rate" placeholder="e.g., 52" oninput="calculateScore('focus')"></td>
+                    <td><input type="text" id="focus_score" readonly></td>
+                </tr>
+                <tr style="background-color: #e8f5e9;">
+                    <td><strong>Calm</strong></td>
+                    <td style="background-color: #f9f9f9;"></td>
+                    <td><input type="number" step="1" id="calm_rate" placeholder="e.g., 45" oninput="calculateScore('calm')"></td>
+                    <td><input type="text" id="calm_score" readonly></td>
+                </tr>
+                <tr style="background-color: #fce4ec;">
+                    <td><strong>Fatigue</strong></td>
+                    <td style="background-color: #f9f9f9;"></td>
+                    <td><input type="number" step="1" id="fatigue_rate" placeholder="e.g., 38" oninput="calculateScore('fatigue')"></td>
+                    <td><input type="text" id="fatigue_score" readonly></td>
+                </tr>
+                <tr style="background-color: #ffebee;">
+                    <td><strong>Stress</strong></td>
+                    <td style="background-color: #f9f9f9;"></td>
+                    <td><input type="number" step="1" id="stress_rate" placeholder="e.g., 42" oninput="calculateScore('stress')"></td>
+                    <td><input type="text" id="stress_score" readonly></td>
+                </tr>
+            </tbody>
+        </table>
+        
+        <div class="button-group">
+            <button onclick="exportToExcel()">Download as Excel</button>
+            <button class="clear-btn" onclick="clearForm()">Clear All</button>
+        </div>
+    </div>
+
+    <script>
+        function calculateScore(type) {
+            const rateInput = document.getElementById(`${type}_rate`);
+            const scoreOutput = document.getElementById(`${type}_score`);
+            
+            const rate = parseFloat(rateInput.value);
+            
+            if (!isNaN(rate)) {
+                // Convert: 60% = 100 points, so multiply by 100/60
+                const score = (rate * 100 / 60).toFixed(2);
+                scoreOutput.value = score;
+            } else {
+                scoreOutput.value = '';
+            }
+        }
+
+        function calculateBreathScore() {
+            const breathInput = document.getElementById('breaths_value');
+            const scoreOutput = document.getElementById('breaths_score');
+            
+            const breaths = parseFloat(breathInput.value);
+            
+            if (!isNaN(breaths)) {
+                // 6 is perfect (100 points), deviation in either direction reduces score
+                const deviation = Math.abs(breaths - 6);
+                // Each breath away from 6 reduces score by ~16.67 points (100/6)
+                const score = Math.max(0, 100 - (deviation * 16.67)).toFixed(2);
+                scoreOutput.value = score;
+            } else {
+                scoreOutput.value = '';
+            }
+        }
+
+        function exportToExcel() {
+            const data = [
+                ['Statistic', 'Value', 'Reward Rate (%)', 'Score /100'],
+                ['Average Reward Duration (seconds)', 
+                 document.getElementById('avg_duration').value, '', ''],
+                ['Longest Reward Duration (seconds)',
+                 document.getElementById('longest_duration').value, '', ''],
+                ['Peak Alpha (Hz)',
+                 document.getElementById('peak_alpha').value, '', ''],
+                ['Breaths Per Minute',
+                 document.getElementById('breaths_value').value, '',
+                 document.getElementById('breaths_score').value],
+                ['Focus',
+                 '',
+                 document.getElementById('focus_rate').value,
+                 document.getElementById('focus_score').value],
+                ['Calm',
+                 '',
+                 document.getElementById('calm_rate').value,
+                 document.getElementById('calm_score').value],
+                ['Fatigue',
+                 '',
+                 document.getElementById('fatigue_rate').value,
+                 document.getElementById('fatigue_score').value],
+                ['Stress',
+                 '',
+                 document.getElementById('stress_rate').value,
+                 document.getElementById('stress_score').value]
+            ];
+
+            const ws = XLSX.utils.aoa_to_sheet(data);
+            
+            // Set column widths
+            ws['!cols'] = [
+                {wch: 35},
+                {wch: 15},
+                {wch: 20},
+                {wch: 15}
+            ];
+            
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Statistics");
+            
+            const timestamp = new Date().toISOString().slice(0,10);
+            XLSX.writeFile(wb, `Neurofeedback_Stats_${timestamp}.xlsx`);
+        }
+
+        function clearForm() {
+            const inputs = document.querySelectorAll('input');
+            inputs.forEach(input => input.value = '');
+        }
+    </script>
+</body>
+</html>
